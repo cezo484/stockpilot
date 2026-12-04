@@ -19,6 +19,7 @@ import { createRule, describe } from './rules.js';
 import { prepareSwap, SwapError } from './swap.js';
 import { runWatch } from './loop.js';
 import { runDemo } from './demo.js';
+import { assessPortfolioRisk, assessRuleRisk, parsePositions } from './risk.js';
 import { DEFAULT_POLL_INTERVAL_MS } from './config.js';
 
 const HELP = `StockPilot: conditional orders for Base tokenized stocks.
@@ -27,6 +28,9 @@ Usage:
   price <ticker>                      Show the current NAV price.
   parse "<instruction>"               Parse an instruction into a rule.
   demo                                Run the loop on a fake price feed.
+  risk <ticker> --price 210 --threshold 200 --amount 50
+                                      Print a local risk check. No network.
+  portfolio NVDA:60,MSFT:40           Print portfolio concentration risk.
   watch "<instruction>" --wallet 0x.. Watch the live price and prepare
                                       the swap when the condition hits.
 
@@ -90,6 +94,33 @@ async function cmdParse(instruction) {
   console.log(JSON.stringify(parsed, null, 2));
 }
 
+function cmdRisk(ticker, flags) {
+  if (!ticker) {
+    fail('Give a ticker: node src/cli.js risk NVDA --price 210 --threshold 200 --amount 50');
+    return;
+  }
+  const rule = {
+    side: flags.side || 'buy',
+    ticker: ticker.toUpperCase(),
+    direction: flags.direction || 'below',
+    threshold: Number(flags.threshold),
+    amountUsdc: Number(flags.amount),
+  };
+  const reading = {
+    price: Number(flags.price),
+    ageMs: Number(flags['age-minutes'] || 0) * 60 * 1000,
+  };
+  console.log(JSON.stringify(assessRuleRisk(rule, reading), null, 2));
+}
+
+function cmdPortfolio(text) {
+  if (!text) {
+    fail('Give positions: node src/cli.js portfolio NVDA:60,MSFT:40');
+    return;
+  }
+  console.log(JSON.stringify(assessPortfolioRisk(parsePositions(text)), null, 2));
+}
+
 async function cmdWatch(instruction, flags) {
   if (!instruction) {
     fail('Give an instruction in quotes, for example: node src/cli.js watch "buy $50 of NVDA if it drops below $200" --wallet 0xYOUR_WALLET');
@@ -149,6 +180,11 @@ async function main() {
     if (command === 'price') await cmdPrice(args[0]);
     else if (command === 'parse') await cmdParse(args.join(' '));
     else if (command === 'demo') await runDemo();
+    else if (command === 'risk') {
+      const { flags, rest } = parseFlags(args);
+      cmdRisk(rest[0], flags);
+    }
+    else if (command === 'portfolio') cmdPortfolio(args.join(''));
     else if (command === 'watch') {
       const { flags, rest } = parseFlags(args);
       await cmdWatch(rest.join(' '), flags);

@@ -1,8 +1,9 @@
 # StockPilot
 
-StockPilot watches the price of a tokenized stock on Base and, when a
-condition you set is met, prepares a swap for you to approve. You write
-the order in plain words:
+StockPilot is a research, alert and preparation agent for tokenized
+stocks on Base. It watches the price of a tokenized stock and, when a
+condition you set is met, prepares a swap for you to approve. It does
+not trade for you. You write the order in plain words:
 
     buy $50 of NVDA if it drops below $200
 
@@ -53,6 +54,15 @@ Node 18 or newer. No dependencies, no build step.
       walks down past the $200 threshold, triggers, and prints the
       prepared transaction. Nothing touches the network or a wallet.
 
+    node src/cli.js risk NVDA --price 210 --threshold 200 --amount 50
+      Print a local risk check for a planned rule. It flags stale
+      prices, threshold distance, large planned amounts, NAV limits
+      and the US availability limit. Nothing touches the network.
+
+    node src/cli.js portfolio NVDA:60,MSFT:40
+      Print a portfolio concentration check from USDC values. This is
+      research output only, not a recommendation.
+
     node src/cli.js watch "<instruction>" --wallet 0x...
       Watch the live price. Options:
         --interval <sec>   Seconds between checks. Default 60.
@@ -95,6 +105,7 @@ shares; it does not give voting rights or shareholder status.
     src/api.js      Tokenized Stocks API client and price reads
     src/parse.js    Plain-language instruction parser
     src/rules.js    Rule state and the trigger check
+    src/risk.js     Rule and portfolio risk checks
     src/swap.js     Uniswap V3 calldata builder
     src/loop.js     The watch loop
     src/demo.js     Seeded fake feed and the demo run

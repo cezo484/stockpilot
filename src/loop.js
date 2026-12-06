@@ -17,6 +17,15 @@ export async function runWatch({
   onPoll = () => {},
   onTrigger = () => {},
 }) {
+  // A zero, negative, or non-finite interval would turn the watcher into
+  // a tight loop against the price API. The demo uses 400 ms, so the
+  // floor stays below that.
+  if (!Number.isFinite(intervalMs) || intervalMs < 100) {
+    throw new Error(`Bad poll interval: ${intervalMs}`);
+  }
+  if (!(maxPolls === Infinity || (Number.isInteger(maxPolls) && maxPolls > 0))) {
+    throw new Error(`Bad max polls: ${maxPolls}`);
+  }
   let polls = 0;
   while (polls < maxPolls) {
     polls += 1;
@@ -24,8 +33,8 @@ export async function runWatch({
     try {
       reading = await getPrice(rule.ticker);
     } catch (err) {
-      onPoll({ poll: polls, error: err.message });
-      await sleep(intervalMs);
+      onPoll({ poll: polls, error: err?.message || String(err) });
+      if (polls < maxPolls) await sleep(intervalMs);
       continue;
     }
 
@@ -38,7 +47,7 @@ export async function runWatch({
       return { triggered: true, polls, rule };
     }
 
-    await sleep(intervalMs);
+    if (polls < maxPolls) await sleep(intervalMs);
   }
   return { triggered: false, polls, rule };
 }

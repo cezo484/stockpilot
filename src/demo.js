@@ -84,6 +84,7 @@ export async function runDemo({ instruction = DEMO_INSTRUCTION, log = console.lo
         rule: firedRule,
         price: reading.price,
         recipient: '0x0000000000000000000000000000000000000000',
+        allowZeroRecipient: true,
       });
     },
   });

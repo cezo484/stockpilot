@@ -85,9 +85,15 @@ function resolveTickerDefault(tokens) {
   return (candidate) => matchTokens(tokens, candidate);
 }
 
+const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+const MAX_INSTRUCTION_LENGTH = 500;
+
 export function parseInstruction(instruction, resolveTicker) {
   if (typeof instruction !== 'string' || instruction.trim() === '') {
     throw new ParseError('Empty instruction. Say what to do, for example: buy $50 of NVDA if it drops below $200');
+  }
+  if (instruction.length > MAX_INSTRUCTION_LENGTH) {
+    throw new ParseError('Instruction is too long. Keep it to one short sentence.');
   }
   const text = instruction.trim();
 
@@ -157,6 +163,12 @@ export function parseInstruction(instruction, resolveTicker) {
     throw new ParseError(`Ticker is ambiguous, it matches more than one token: ${names}`);
   }
   const [token] = [...resolved.values()];
+  if (typeof token.contract_address !== 'string' || !ADDRESS_RE.test(token.contract_address)) {
+    throw new ParseError(`Token ${token.symbol} has no valid contract address`);
+  }
+  if (!Number.isInteger(token.decimals) || token.decimals < 0 || token.decimals > 255) {
+    throw new ParseError(`Token ${token.symbol} has bad decimals`);
+  }
 
   return {
     side,

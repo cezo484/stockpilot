@@ -4,13 +4,26 @@
 // conditions a user should review before approving anything themselves.
 import { DEFAULT_MAX_PRICE_AGE_MS } from './config.js';
 
+export class RiskError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'RiskError';
+  }
+}
+
 function finitePositive(value, name) {
   const n = Number(value);
-  if (!Number.isFinite(n) || n <= 0) throw new Error(`${name} must be above zero`);
+  if (!Number.isFinite(n) || n <= 0) throw new RiskError(`${name} must be above zero`);
   return n;
 }
 
 export function assessRuleRisk(rule, reading = {}, options = {}) {
+  if (!rule || (rule.side !== 'buy' && rule.side !== 'sell')) {
+    throw new RiskError('side must be buy or sell');
+  }
+  if (rule.direction !== 'below' && rule.direction !== 'above') {
+    throw new RiskError('direction must be below or above');
+  }
   const price = finitePositive(reading.price ?? rule.triggerPrice ?? rule.threshold, 'price');
   const threshold = finitePositive(rule.threshold, 'threshold');
   const amountUsdc = finitePositive(rule.amountUsdc, 'amountUsdc');
@@ -50,12 +63,17 @@ export function assessRuleRisk(rule, reading = {}, options = {}) {
 }
 
 export function assessPortfolioRisk(positions) {
-  if (!Array.isArray(positions) || positions.length === 0) throw new Error('positions must be a non-empty array');
+  if (!Array.isArray(positions) || positions.length === 0) throw new RiskError('positions must be a non-empty array');
   const cleaned = positions.map((p) => ({
-    ticker: String(p.ticker || '').toUpperCase(),
-    valueUsdc: finitePositive(p.valueUsdc, 'valueUsdc'),
+    ticker: String(p?.ticker || '').toUpperCase(),
+    valueUsdc: finitePositive(p?.valueUsdc, 'valueUsdc'),
   })).filter((p) => p.ticker);
-  if (cleaned.length === 0) throw new Error('positions must include tickers');
+  for (const p of cleaned) {
+    if (!/^[A-Z0-9.\-]{1,12}$/.test(p.ticker)) {
+      throw new RiskError(`Bad ticker: ${p.ticker}`);
+    }
+  }
+  if (cleaned.length === 0) throw new RiskError('positions must include tickers');
   const totalUsdc = cleaned.reduce((sum, p) => sum + p.valueUsdc, 0);
   const weighted = cleaned.map((p) => ({ ...p, weightPct: Number((p.valueUsdc / totalUsdc * 100).toFixed(2)) }));
   const largest = [...weighted].sort((a, b) => b.weightPct - a.weightPct)[0];
@@ -74,10 +92,10 @@ export function assessPortfolioRisk(positions) {
 }
 
 export function parsePositions(text) {
-  if (typeof text !== 'string' || text.trim() === '') throw new Error('Give positions like NVDA:60,MSFT:40');
+  if (typeof text !== 'string' || text.trim() === '') throw new RiskError('Give positions like NVDA:60,MSFT:40');
   return text.split(',').map((part) => {
     const [ticker, value] = part.split(':').map((s) => s && s.trim());
-    if (!ticker || !value) throw new Error('Give positions like NVDA:60,MSFT:40');
+    if (!ticker || !value) throw new RiskError('Give positions like NVDA:60,MSFT:40');
     return { ticker, valueUsdc: finitePositive(value, 'valueUsdc') };
   });
 }

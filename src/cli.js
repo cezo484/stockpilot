@@ -19,8 +19,10 @@ import { createRule, describe } from './rules.js';
 import { prepareSwap, SwapError } from './swap.js';
 import { runWatch } from './loop.js';
 import { runDemo } from './demo.js';
-import { assessPortfolioRisk, assessRuleRisk, parsePositions } from './risk.js';
-import { DEFAULT_POLL_INTERVAL_MS } from './config.js';
+import { assessPortfolioRisk, assessRuleRisk, parsePositions, RiskError } from './risk.js';
+import { DEFAULT_POLL_INTERVAL_MS, POOL_FEES } from './config.js';
+
+const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 
 const HELP = `StockPilot: conditional orders for Base tokenized stocks.
 
@@ -127,14 +129,43 @@ async function cmdWatch(instruction, flags) {
     return;
   }
   const wallet = flags.wallet;
-  if (!wallet || !/^0x[0-9a-fA-F]{40}$/.test(wallet)) {
+  if (!wallet || !/^0x[0-9a-fA-F]{40}$/.test(wallet) || wallet.toLowerCase() === ZERO_ADDRESS) {
     fail('Pass your wallet with --wallet 0x... (40 hex characters). It receives the swap output.');
     return;
   }
-  const intervalMs = (Number(flags.interval) || DEFAULT_POLL_INTERVAL_MS / 1000) * 1000;
-  const maxPolls = flags['max-polls'] ? Number(flags['max-polls']) : Infinity;
-  const fee = flags.fee ? Number(flags.fee) : undefined;
-  const slippageBps = flags.slippage ? Number(flags.slippage) : undefined;
+  let intervalMs = DEFAULT_POLL_INTERVAL_MS;
+  if (flags.interval !== undefined) {
+    const seconds = Number(flags.interval);
+    if (!Number.isFinite(seconds) || seconds < 5 || seconds > 3600) {
+      fail('--interval must be between 5 and 3600 seconds.');
+      return;
+    }
+    intervalMs = seconds * 1000;
+  }
+  let maxPolls = Infinity;
+  if (flags['max-polls'] !== undefined) {
+    maxPolls = Number(flags['max-polls']);
+    if (!Number.isInteger(maxPolls) || maxPolls <= 0) {
+      fail('--max-polls must be a positive whole number.');
+      return;
+    }
+  }
+  let fee;
+  if (flags.fee !== undefined) {
+    fee = Number(flags.fee);
+    if (!POOL_FEES.includes(fee)) {
+      fail(`--fee must be one of: ${POOL_FEES.join(', ')}.`);
+      return;
+    }
+  }
+  let slippageBps;
+  if (flags.slippage !== undefined) {
+    slippageBps = Number(flags.slippage);
+    if (!Number.isInteger(slippageBps) || slippageBps < 0 || slippageBps > 10000) {
+      fail('--slippage must be a whole number between 0 and 10000.');
+      return;
+    }
+  }
 
   const tokens = await listTokens();
   const parsed = parseInstruction(instruction, (candidate) => matchTokens(tokens, candidate));
@@ -192,7 +223,7 @@ async function main() {
       fail(`Unknown command "${command}". Run without arguments for help.`);
     }
   } catch (err) {
-    if (err instanceof ParseError || err instanceof SwapError || err.name === 'ApiError') {
+    if (err instanceof ParseError || err instanceof SwapError || err instanceof RiskError || err.name === 'ApiError') {
       fail(err.message);
     } else {
       throw err;

@@ -14,10 +14,14 @@
   an error instead of a guess.
 - Ambiguous tickers stop with an error.
 - Prices with no published NAV, a bad timestamp, a bad value or an age
-  over 6 hours are refused.
+  over 6 hours are refused. Timestamps far in the future, bad contract
+  addresses and bad token decimals are refused too. API reads time out
+  and the response body is size-capped.
 - A triggered rule cannot fire twice.
 - Swap preparation rejects bad fee tiers, bad prices, zero amounts,
-  missing recipients and amounts that round to zero output.
+  missing or zero-address recipients, non-integer slippage and amounts
+  that round to zero output. Watch flags (interval, max polls, fee,
+  slippage) are range-checked before polling starts.
 - Risk checks flag stale prices, close thresholds, large planned amounts
   and concentrated portfolios.
 

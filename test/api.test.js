@@ -103,6 +103,28 @@ test('getPrice wires list, resolve, and read together', async () => {
   assert.equal(reading.price, 152.85218102);
 });
 
+test('readPrice refuses a timestamp far in the future', () => {
+  assert.throws(() => readPrice({ ...NVDA, nav_price_updated_at: '2026-11-20T14:00:00Z' }, NOW), ApiError);
+});
+
+test('readPrice refuses bad decimals and bad contract address', () => {
+  assert.throws(() => readPrice({ ...NVDA, decimals: 100000 }, NOW), ApiError);
+  assert.throws(() => readPrice({ ...NVDA, decimals: 1.5 }, NOW), ApiError);
+  assert.throws(() => readPrice({ ...NVDA, contract_address: 'not-an-address' }, NOW), ApiError);
+  assert.throws(() => readPrice({ ...NVDA, contract_address: '0x0000000000000000000000000000000000000000' }, NOW), ApiError);
+});
+
+test('listTokens refuses an oversized response', async () => {
+  const big = async () => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => '999999999' },
+    text: async () => '{}',
+    json: async () => ({}),
+  });
+  await assert.rejects(listTokens(big), ApiError);
+});
+
 test('getPrice errors when the token has no price', async () => {
   await assert.rejects(
     getPrice('APP', { fetchImpl: stubFetch({ tokens: [NVDA, NO_PRICE] }), now: NOW }),

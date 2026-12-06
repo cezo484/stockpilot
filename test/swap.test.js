@@ -125,6 +125,35 @@ test('a tiny amount that rounds to zero output is rejected', () => {
   );
 });
 
+test('fractional and non-numeric slippage is rejected', () => {
+  assert.throws(
+    () => prepareSwap({ rule: BUY_RULE, price: 150, recipient: WALLET, slippageBps: 100.5, now: NOW }),
+    SwapError,
+  );
+  assert.throws(
+    () => prepareSwap({ rule: BUY_RULE, price: 150, recipient: WALLET, slippageBps: NaN, now: NOW }),
+    SwapError,
+  );
+});
+
+test('bad token decimals are rejected', () => {
+  assert.throws(
+    () => prepareSwap({ rule: { ...BUY_RULE, decimals: 100000 }, price: 150, recipient: WALLET, now: NOW }),
+    SwapError,
+  );
+  assert.throws(
+    () => prepareSwap({ rule: { ...BUY_RULE, decimals: undefined }, price: 150, recipient: WALLET, now: NOW }),
+    SwapError,
+  );
+});
+
+test('the zero address recipient is rejected outside demo mode', () => {
+  assert.throws(
+    () => prepareSwap({ rule: BUY_RULE, price: 150, recipient: '0x0000000000000000000000000000000000000000', now: NOW }),
+    SwapError,
+  );
+});
+
 test('a bad slippage is rejected', () => {
   assert.throws(
     () => prepareSwap({ rule: BUY_RULE, price: 150, recipient: WALLET, slippageBps: 10001, now: NOW }),

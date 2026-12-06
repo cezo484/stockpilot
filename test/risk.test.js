@@ -35,6 +35,11 @@ test('portfolio risk accepts a balanced list', () => {
   assert.equal(out.level, 'medium');
 });
 
+test('risk check rejects a bad side or direction', () => {
+  assert.throws(() => assessRuleRisk({ ...rule, side: 'hold' }, { price: 210 }), /side/);
+  assert.throws(() => assessRuleRisk({ ...rule, direction: 'sideways' }, { price: 210 }), /direction/);
+});
+
 test('parsePositions rejects bad input', () => {
   assert.throws(() => parsePositions('NVDA'), /NVDA:60/);
 });
